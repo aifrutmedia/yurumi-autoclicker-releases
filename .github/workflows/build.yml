@@ -38,7 +38,7 @@ jobs:
         shell: bash
         working-directory: source
         run: |
-          python -m pip install --upgrade pip pyinstaller
+          python -m pip install --upgrade pip pyinstaller pypresence
           VER=$(tr -d '[:space:]' < VERSION)
           echo "VER=$VER" >> "$GITHUB_ENV"
           python -m PyInstaller --onefile --noconsole --log-level WARN \
