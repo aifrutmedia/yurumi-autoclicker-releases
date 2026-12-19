@@ -1,0 +1,63 @@
+name: Сборка Yurumi Auto Clicker
+
+on:
+  push:
+    paths: ['BUILD']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверка токена
+        shell: bash
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+        run: |
+          if [ -z "$SOURCE_TOKEN" ]; then
+            echo "::error::Нет секрета SOURCE_TOKEN"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          repository: aifrutmedia/yurumi-autoclicker
+          token: ${{ secrets.SOURCE_TOKEN }}
+          path: source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Сборка exe
+        shell: bash
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          VER=$(tr -d '[:space:]' < VERSION)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          python -m PyInstaller --onefile --noconsole --log-level WARN \
+            --name "Yurumi-Auto-Clicker-$VER" \
+            --icon src/icon.ico \
+            --add-data "src/icon.ico;." \
+            src/yurumi_autoclicker.pyw
+
+      - name: Публикация релиза
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="autoclicker-$VER"
+          EXE="source/dist/Yurumi-Auto-Clicker-$VER.exe"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$EXE" --clobber
+          else
+            gh release create "$TAG" "$EXE" \
+              --title "Yurumi Auto Clicker $VER" \
+              --notes "Автокликер для Windows 10/11. Скачай .exe и запусти — установка не нужна. Старт/стоп — F6. Если Windows пишет «защитил ваш компьютер»: Подробнее → Выполнить в любом случае."
+          fi
