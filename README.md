@@ -4,7 +4,7 @@
 
 ![Yurumi Auto Clicker](assets/autoclicker-banner.png)
 
-**[⬇ Скачать Yurumi Auto Clicker 1.0.0](https://github.com/aifrutmedia/yurumi-autoclicker-releases/releases/download/autoclicker-1.0.0/Yurumi-Auto-Clicker-1.0.0.exe)** · Windows 10 / 11
+**[⬇ Скачать Yurumi Auto Clicker 1.0.1](https://github.com/aifrutmedia/yurumi-autoclicker-releases/releases/download/autoclicker-1.0.1/Yurumi-Auto-Clicker-1.0.1.exe)** · Windows 10 / 11
 
 ## ⚔ Что умеет
 - До 1000 кликов в секунду или свой интервал (часы, минуты, секунды, миллисекунды)
