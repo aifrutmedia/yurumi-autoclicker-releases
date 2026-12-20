@@ -10,10 +10,18 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: ubuntu-22.04
+            target: linux
+          - os: macos-14
+            target: macos
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-
       - name: Проверка токена
         shell: bash
         env:
@@ -34,30 +42,92 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Сборка exe
+      - name: Системные пакеты (Linux)
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y tk-dev libx11-dev libxtst6 xvfb
+
+      - name: Зависимости
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip pyinstaller pypresence pillow
+          if [ "${{ matrix.target }}" != "windows" ]; then python -m pip install pynput; fi
+          python -c "import tkinter; tkinter.Tcl(); print('tk', tkinter.TkVersion)"
+          echo "VER=$(tr -d '[:space:]' < source/VERSION)" >> "$GITHUB_ENV"
+
+      - name: Сборка (Windows)
+        if: matrix.target == 'windows'
         shell: bash
         working-directory: source
         run: |
-          python -m pip install --upgrade pip pyinstaller pypresence
-          VER=$(tr -d '[:space:]' < VERSION)
-          echo "VER=$VER" >> "$GITHUB_ENV"
           python -m PyInstaller --onefile --noconsole --log-level WARN \
             --name "Yurumi-Auto-Clicker-$VER" \
             --icon src/icon.ico \
             --add-data "src/icon.ico;." \
             src/yurumi_autoclicker.pyw
+          mkdir -p ../out && cp "dist/Yurumi-Auto-Clicker-$VER.exe" ../out/
+
+      - name: Сборка (Linux)
+        if: matrix.target == 'linux'
+        working-directory: source
+        run: |
+          python -m PyInstaller --onefile --log-level WARN \
+            --name yurumi-autoclicker \
+            --collect-submodules pynput \
+            --add-data "src/icon.png:." \
+            src/yurumi_autoclicker.pyw
+          YURUMI_SELFTEST=3000 xvfb-run -a ./dist/yurumi-autoclicker
+          mkdir -p pkg/Yurumi-Auto-Clicker
+          cp dist/yurumi-autoclicker src/icon.png pkg/Yurumi-Auto-Clicker/
+          printf '[Desktop Entry]\nType=Application\nName=Yurumi Auto Clicker\nExec=yurumi-autoclicker\nIcon=yurumi-autoclicker\nCategories=Utility;\n' > pkg/Yurumi-Auto-Clicker/yurumi-autoclicker.desktop
+          mkdir -p ../out
+          tar -czf "../out/Yurumi-Auto-Clicker-$VER-Linux.tar.gz" -C pkg Yurumi-Auto-Clicker
+
+      - name: Сборка (macOS)
+        if: matrix.target == 'macos'
+        working-directory: source
+        run: |
+          python -m PyInstaller --windowed --noconfirm --log-level WARN \
+            --name "Yurumi Auto Clicker" \
+            --icon src/icon.png \
+            --osx-bundle-identifier com.yurumi.autoclicker \
+            --collect-submodules pynput \
+            --add-data "src/icon.png:." \
+            src/yurumi_autoclicker.pyw
+          codesign --force --deep --sign - "dist/Yurumi Auto Clicker.app"
+          mkdir -p ../out
+          ditto -c -k --keepParent "dist/Yurumi Auto Clicker.app" "../out/Yurumi-Auto-Clicker-$VER-macOS.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.target }}
+          path: out/*
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
 
       - name: Публикация релиза
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls -la out
+          [ -n "$(ls out)" ] || { echo "::error::Нет собранных файлов"; exit 1; }
+          VER=$(head -n1 BUILD | tr -d '[:space:]')
           TAG="autoclicker-$VER"
-          EXE="source/dist/Yurumi-Auto-Clicker-$VER.exe"
+          NOTES="Автокликер для Windows, Linux и macOS. Старт/стоп — F6.
+          Windows: скачай .exe и запусти. Если пишет «Windows защитил ваш компьютер» — Подробнее → Выполнить в любом случае.
+          Linux: распакуй .tar.gz и запусти yurumi-autoclicker (нужна сессия X11).
+          macOS (Apple Silicon): распакуй .zip, перетащи в Программы, первый запуск — правый клик → Открыть, затем дай доступ в Универсальном доступе и Мониторинге ввода."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$EXE" --clobber
+            gh release upload "$TAG" out/* --clobber
           else
-            gh release create "$TAG" "$EXE" \
-              --title "Yurumi Auto Clicker $VER" \
-              --notes "Автокликер для Windows 10/11. Скачай .exe и запусти — установка не нужна. Старт/стоп — F6. Если Windows пишет «защитил ваш компьютер»: Подробнее → Выполнить в любом случае."
+            gh release create "$TAG" out/* --title "Yurumi Auto Clicker $VER" --notes "$NOTES"
           fi
