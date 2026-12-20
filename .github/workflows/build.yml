@@ -75,7 +75,8 @@ jobs:
             --collect-submodules pynput \
             --add-data "src/icon.png:." \
             src/yurumi_autoclicker.pyw
-          YURUMI_SELFTEST=3000 xvfb-run -a ./dist/yurumi-autoclicker
+          YURUMI_SELFTEST=3000 xvfb-run -a -s "-screen 0 1280x900x24 +extension RECORD" ./dist/yurumi-autoclicker | tee selftest.log
+          grep -q "backend: ok" selftest.log
           mkdir -p pkg/Yurumi-Auto-Clicker
           cp dist/yurumi-autoclicker src/icon.png pkg/Yurumi-Auto-Clicker/
           printf '[Desktop Entry]\nType=Application\nName=Yurumi Auto Clicker\nExec=yurumi-autoclicker\nIcon=yurumi-autoclicker\nCategories=Utility;\n' > pkg/Yurumi-Auto-Clicker/yurumi-autoclicker.desktop
