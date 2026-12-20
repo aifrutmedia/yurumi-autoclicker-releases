@@ -70,9 +70,12 @@ jobs:
         if: matrix.target == 'linux'
         working-directory: source
         run: |
-          python -m PyInstaller --onefile --log-level WARN \
+          xvfb-run -a python -m PyInstaller --onefile --log-level WARN \
             --name yurumi-autoclicker \
-            --collect-submodules pynput \
+            --hidden-import pynput.keyboard._xorg \
+            --hidden-import pynput.mouse._xorg \
+            --hidden-import pynput._util.xorg \
+            --hidden-import pynput._util.xorg_keysyms \
             --add-data "src/icon.png:." \
             src/yurumi_autoclicker.pyw
           YURUMI_SELFTEST=3000 xvfb-run -a -s "-screen 0 1280x900x24 +extension RECORD" ./dist/yurumi-autoclicker | tee selftest.log
@@ -91,7 +94,10 @@ jobs:
             --name "Yurumi Auto Clicker" \
             --icon src/icon.png \
             --osx-bundle-identifier com.yurumi.autoclicker \
-            --collect-submodules pynput \
+            --hidden-import pynput.keyboard._darwin \
+            --hidden-import pynput.mouse._darwin \
+            --hidden-import pynput._util.darwin \
+            --hidden-import pynput._util.darwin_vks \
             --add-data "src/icon.png:." \
             src/yurumi_autoclicker.pyw
           codesign --force --deep --sign - "dist/Yurumi Auto Clicker.app"
