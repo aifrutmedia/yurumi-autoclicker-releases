@@ -1,2 +1,2 @@
-1.1.0
-linux: hidden imports
+1.1.1
+fixed point check, safe settings
