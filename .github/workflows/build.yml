@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip pyinstaller pypresence pillow
-          if [ "${{ matrix.target }}" != "windows" ]; then python -m pip install pynput; fi
+          if [ "${{ matrix.target }}" != "windows" ]; then python -m pip install pynput certifi; fi
           python -c "import tkinter; tkinter.Tcl(); print('tk', tkinter.TkVersion)"
           echo "VER=$(tr -d '[:space:]' < source/VERSION)" >> "$GITHUB_ENV"
 
@@ -64,6 +64,7 @@ jobs:
             --icon src/icon.ico \
             --add-data "src/icon.ico;." \
             src/yurumi_autoclicker.pyw
+          python test/test_update.py "dist/Yurumi-Auto-Clicker-$VER.exe"
           mkdir -p ../out && cp "dist/Yurumi-Auto-Clicker-$VER.exe" ../out/
 
       - name: Сборка (Linux)
@@ -80,6 +81,7 @@ jobs:
             src/yurumi_autoclicker.pyw
           YURUMI_SELFTEST=3000 xvfb-run -a -s "-screen 0 1280x900x24 +extension RECORD" ./dist/yurumi-autoclicker | tee selftest.log
           grep -q "backend: ok" selftest.log
+          python test/test_update.py
           mkdir -p pkg/Yurumi-Auto-Clicker
           cp dist/yurumi-autoclicker src/icon.png pkg/Yurumi-Auto-Clicker/
           printf '[Desktop Entry]\nType=Application\nName=Yurumi Auto Clicker\nExec=yurumi-autoclicker\nIcon=yurumi-autoclicker\nCategories=Utility;\n' > pkg/Yurumi-Auto-Clicker/yurumi-autoclicker.desktop

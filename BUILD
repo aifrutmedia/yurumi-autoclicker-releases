@@ -1,2 +1,2 @@
-1.1.1
-fixed point check, safe settings
+1.2.0
+self-update from the site
